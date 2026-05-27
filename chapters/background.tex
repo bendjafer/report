@@ -1,0 +1,94 @@
+\section{Background}
+
+\subsection{Graphs and Graph Neural Networks}
+
+A graph is formally defined as $G = (V, E)$, where $V$ is the set of nodes and $E$ is the set of edges. A node is denoted $v_i \in V$, and an edge pointing from $v_j$ to $v_i$ is written $e_{ij} = (v_i, v_j) \in E$. The neighborhood of a node $v$ is $\mathcal{N}(v) = \{u \in V \mid (v, u) \in E\}$. The adjacency matrix $A$ is an $n \times n$ matrix with $A_{ij} = 1$ if $e_{ij} \in E$ and $A_{ij} = 0$ otherwise. A graph may also carry node attributes encoded in a feature matrix $X \in \mathbb{R}^{n \times d}$, where $x_v \in \mathbb{R}^d$ is the feature vector of node $v$ \parencite{Wu_Comprehensive_2021}.
+
+Graph learning tasks fall into three levels: node-level, edge-level, and graph-level, where the basic learning instance is a node, an edge, or an entire graph, respectively. In node classification, the target is a single node $v_i^t$ to be assigned a label. In edge classification, the target is a pair of nodes $\{v_i^t, v_j^t\}$ bounding the edge $e_{ij}$. In graph classification, all nodes $\{v_i^t\}_{i=1}^{|V|}$ of the target graph $G$ are involved \parencite{He_Towards_2024}. Throughout this report, node classification is the primary task of interest.
+
+The core computational primitive shared by most graph neural networks is message passing. At layer $l$, the representation $h_v^{(l)}$ of a node $v$ is updated by a \textit{Propagate} function that aggregates information from the neighbors of $v$, and an \textit{Aggregate} function that combines this neighborhood signal with the node's own previous representation $h_v^{(l-1)}$. By repeating this operation across layers, GNNs encode both the features of a node and the topology of its local neighborhood into a single vector, making them applicable to node classification, link prediction, and related tasks \parencite{Tang_GraphGPT_2024}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\textwidth]{images/background_figures/wu_fig2a_convgnn_layers.png}
+    \caption{A ConvGNN with multiple graph convolutional layers \parencite{Wu_Comprehensive_2021}. At each layer, every node aggregates feature information from its neighbors and applies a nonlinear transformation. Stacking $L$ layers extends the receptive field to the $L$-hop neighborhood, so that each node embedding encodes both local features and broader structural context.}
+    \label{fig:convgnn_layers}
+\end{figure}
+
+The Graph Convolutional Network (GCN) \parencite{Kipf_Semi_2017} is the canonical instantiation of this schema. Starting from a first-order approximation of the spectral graph convolution introduced by Defferrard et al.\ \parencite{Defferrard_Convolutional_2016}, GCN defines each layer as:
+\begin{equation}
+    H = f\!\left(\tilde{D}^{-1/2}\tilde{A}\tilde{D}^{-1/2} X \Theta\right),
+\end{equation}
+where $\tilde{A} = A + I_n$ adds self-loops, $\tilde{D}_{ii} = \sum_j \tilde{A}_{ij}$ is the corresponding degree matrix, $\Theta$ is a trainable weight matrix, and $f(\cdot)$ is a nonlinear activation. From a spatial perspective, this is equivalent to computing, for every node $v$:
+\begin{equation}
+    h_v = f\!\left(\Theta^\top \sum_{u \in \mathcal{N}(v) \cup \{v\}} \bar{A}_{v,u}\, x_u\right),
+\end{equation}
+where the symmetric normalization $\bar{A}_{v,u}$ prevents the aggregated signal from scaling with node degree \parencite{Wu_Comprehensive_2021}.
+
+After $L$ such layers, each node $v$ is represented by a dense vector $h_v^{(L)} \in \mathbb{R}^d$ that encodes both its initial features and the structural context of its $L$-hop neighborhood. This vector is called a \textit{node embedding}. Increasing the number of layers expands the receptive field, allowing information from more distant neighbors to be incorporated, though at the cost of over-smoothing when $L$ is large. In standard GNN pipelines, these embeddings are passed directly to a downstream classifier, such as a linear layer or MLP, to produce final predictions. This design is the reference point against which the LLM-as-predictor paradigm, discussed in Section~\ref{sec:llm_predictor}, is contrasted.
+
+% A structural property closely tied to both GNN performance and LLM-based prediction on graphs is \textit{homophily}: the tendency of nodes with similar characteristics to be connected. The degree of homophily in a dataset is a reliable predictor of how well message-passing networks perform on node classification, since GNNs implicitly assume that a node's neighbors carry useful signal about its own label \parencite{Jin_LLMs_2024}. 
+
+% This assumption transfers directly to the LLM-as-predictor setting: empirically, the accuracy of LLM predictions is positively correlated with the local homophily ratio of the target node. When a node's neighbors are homophilous, their descriptions contain phrases semantically related to the ground-truth label, and the LLM can exploit this signal. When homophily is low, including neighbor information can actively hurt prediction accuracy \parencite{Jin_LLMs_2024}.
+
+% Three concepts introduced in this section thus recur throughout the rest of the report. TAGs define the standard regime in which LLM-based methods have been developed. Non-TAGs define the broader, underserved regime in which this work operates, where node descriptions must be synthesized rather than read from the data. Homophily is the structural property that, regardless of whether nodes carry text or not, determines how much signal a neighborhood provides to a classifier. All three appear in Section~\ref{sec:related_work} and in the interpretation of the experimental results.
+
+\subsection{Large Language Models}
+
+A large language model (LLM) is a neural network with a very large number of parameters, typically in the billions, pre-trained on massive text corpora. The dominant architecture underlying modern LLMs is the Transformer \parencite{Vaswani_Attention_2017}, whose central operation is multi-head self-attention:
+\begin{equation}
+    \text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V.
+\end{equation}
+This mechanism allows the model to weight different positions in the input sequence dynamically, which is what makes it efficient to train at scale and effective across a wide range of language tasks \parencite{Guo_LLMs_2025}.
+
+Within the LLM family, two sub-families are especially relevant to this work. \textit{Autoregressive models} generate text by predicting the next token in a sequence and excel at generative tasks; representative examples include GPT \parencite{Radford_Improving_2018}, GPT-2 \parencite{Radford_Language_2019}, GPT-3 \parencite{Brown_Language_2020}, and GPT-4 \parencite{OpenAI_GPT4_2023}. \textit{Masked language models} are trained to predict masked tokens from their surrounding context, which makes them well-suited for producing contextual representations of fixed inputs; representative examples include BERT \parencite{Devlin_BERT_2019}, RoBERTa \parencite{Liu_RoBERTa_2019}, and XLNet \parencite{Yang_XLNet_2019} \parencite{Guo_LLMs_2025}. Both families appear in Section~\ref{sec:llm_predictor}, but in different roles: masked models are typically used as text encoders, while autoregressive models are the natural choice for zero-shot prediction.
+
+The ability to apply these models to new tasks without any fine-tuning is what makes the LLM-as-predictor paradigm operationally attractive. Zero-shot prompting provides the model with a task description and asks for an output directly, without any task-specific training examples. Few-shot in-context learning extends this by prepending a small number of input-output demonstrations to the prompt, allowing the model to infer the task format from examples alone \parencite{Fatemi_Talk_2024}. Neither approach requires gradient updates or labeled training data on the target task.
+
+Zero-shot prompting is the paradigm of choice in this work for three concrete reasons. First, it requires no labeled data on the target graph, which is important because the non-TAG graphs considered here have no natural textual content to supervise on. Second, it involves no gradient updates, so the same frozen LLM can be applied across entirely different graph domains without retraining. Third, it makes the quality of the graph-to-text conversion the primary experimental variable, since the model's predictions depend entirely on what is written in the prompt.
+
+%\subsection{Text-Attributed Graphs and Non-TAGs}
+%\label{sec:tags}
+
+% Text-attributed graphs (TAGs) are graphs in which each node is associated with a natural-language description. These textual attributes can be encoded into a unified feature space using a pretrained text encoder, making TAGs directly compatible with LLM-based methods \parencite{Wang_Convert_2025}. Citation networks are the prototypical example: in datasets such as Cora \parencite{Sen_Collective_2008} or ogbn-arxiv \parencite{Hu_Open_2020}, nodes represent papers, edges represent citation links, and each node carries a title and abstract as its text attribute, while labels encode the paper's research area \parencite{Zhao_GraphText_2023}.
+
+% The TAG setting is where the bulk of existing LLM-based graph learning methods have been developed and benchmarked. The broader graph landscape, however, includes large families of practically important graphs whose nodes carry no natural-language description: only numeric feature vectors, categorical encodings, or sometimes no features at all. Airport and transportation networks, biological protein-interaction graphs, social graphs without user-generated text, none of these fit the TAG framework. For all of them, the LLM-as-predictor paradigm cannot be applied without an intermediate conversion step that produces synthetic node descriptions from non-textual attributes. This conversion step does not yet exist in a principled form. As \parencite{Wang_Convert_2025} point out, even methods designed around TAGs rely heavily on the availability of text-attributed data, which is difficult to obtain in practice.
+
+% A structural property closely tied to both GNN performance and LLM-based prediction on graphs is \textit{homophily}: the tendency of nodes with similar characteristics to be connected. The degree of homophily in a dataset is a reliable predictor of how well message-passing networks perform on node classification, since GNNs implicitly assume that a node's neighbors carry useful signal about its own label \parencite{Jin_LLMs_2024}. This assumption transfers directly to the LLM-as-predictor setting: empirically, the accuracy of LLM predictions is positively correlated with the local homophily ratio of the target node. When a node's neighbors are homophilous, their descriptions contain phrases semantically related to the ground-truth label, and the LLM can exploit this signal. When homophily is low, including neighbor information can actively hurt prediction accuracy \parencite{Jin_LLMs_2024}.
+
+
+
+\subsection{Prediction with LLMs}
+\label{sec:llm_predictor}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{images/sota_figures/llmgnn_fig2_taxonomy.png}
+    \caption{Taxonomy of LLM–GNN combined techniques from \textcite{Guo_Graph_Mining_2024}, organized by the role of the LLM: GNN-driving-LLM (enhancer), LLM-driving-GNN (predictor), and GNN-LLM-co-driving. The methods discussed in this subsection fall primarily in the LLM-driving-GNN branch.}
+    \label{fig:llmgnn_taxonomy}
+\end{figure}
+
+A useful taxonomy of LLM roles in graph learning distinguishes three types of pipeline. In the \textit{LLM-as-enhancer} configuration, the LLM is used upstream of a GNN: it processes textual node attributes to produce richer representations that improve GNN performance. In the \textit{LLM-as-predictor} configuration, the LLM is itself the end classifier, prompted or fine-tuned to solve the graph task directly. A third configuration, \textit{LLM-as-graph-generator}, uses language models to produce synthetic graph data from text descriptions \parencite{Shang_Survey_2025}.
+
+The LLM-as-enhancer pipeline can be written compactly as $h = \text{LLM}(s)$, $\hat{y} = \text{GNN}(h, A)$: the LLM maps a text attribute $s$ to a node embedding $h$, and the GNN then aggregates these embeddings over the graph to produce the final prediction $\hat{y}$ \parencite{Guo_LLMs_2025}. This approach improves performance on node classification, link prediction, and graph classification, but it remains GNN-centric: the LLM is a feature extractor, not a reasoner.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{images/background_figures/shang_fig8_llm_enhancer.png}
+    \caption{The three mechanisms by which LLMs act as enhancers in the LLM-GNN pipeline \parencite{Shang_Survey_2025}: (a) encoding text attributes into node embeddings fed to a GNN, (b) generating pseudo-labels for unlabeled nodes to augment GNN training, and (c) providing external knowledge or explanations to enrich node attributes. In all three cases, the GNN remains the end classifier; the LLM operates strictly upstream.}
+    \label{fig:llm_enhancer}
+\end{figure}
+
+In the LLM-as-predictor paradigm, the GNN is removed entirely. Because LLMs can only process sequential text, graph data must first be converted into a textual description before it can be fed to the model. This conversion can be written as $\text{Describe} = f(G, \text{Attr})$, where $f$ is a flattening or serialization function that takes the graph $G$ and its node or edge attributes $\text{Attr}$ and produces a text string. The LLM then produces a prediction directly: $\hat{y} = \text{LLM}(\text{Describe}, p)$, where $p$ is the task prompt \parencite{Guo_LLMs_2025}. The graph-to-text conversion step is not a pre-processing detail in this setup; it is the methodological core, since everything the LLM sees about the graph passes through it.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.85\textwidth]{images/background_figures/guo_fig4_llm_driving_gnn.png}
+    \caption{The LLM-as-predictor pipeline \parencite{Guo_LLMs_2025}. A flattening function or GNN converts the graph $G$ and its attributes into a text sequence, which is fed directly to the LLM alongside a task prompt $p$. The LLM produces the final prediction $\hat{y}$ without any downstream GNN. The graph-to-text conversion function $f$ is therefore the central design variable of this paradigm.}
+    \label{fig:llm_predictor_pipeline}
+\end{figure}
+
+This is confirmed by empirical evidence showing that the choice of graph encoding method substantially affects LLM performance on graph reasoning tasks \parencite{Guo_LLMs_2025}.
+
+The distinction between the two paradigms is worth stating precisely. In the GNN-centric pipeline, the LLM serves as a feature extractor that feeds a downstream GNN; the model's reasoning capacity is not used at prediction time. In the LLM-as-predictor pipeline, the LLM is the end classifier and the graph-to-text conversion is the central design variable. This work operates entirely in the latter paradigm. Because the graphs considered here are non-TAGs, there are no pre-existing node descriptions to serialize; the conversion function $f$ must produce synthetic natural-language descriptions from numeric or categorical node features. The quality and style of these synthetic descriptions are precisely the experimental variable this internship investigates, and Section~\ref{sec:related_work} surveys the state of the art on both the conversion strategies and the predictor methods that depend on them.
+

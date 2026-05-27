@@ -1,0 +1,269 @@
+\documentclass[11pt,a4paper,twoside,openright]{article}
+\input{preamble}
+\input{glossary}
+
+\usepackage[
+  backend=biber,
+  style=authoryear,
+  sorting=nyt,
+  maxcitenames=3
+]{biblatex}
+\addbibresource{bibfile.bib}
+
+\renewcommand*{\bibopenparen}{\bibopenbracket}
+\renewcommand*{\bibcloseparen}{\bibclosebracket}
+
+\usepackage{mathrsfs}
+\newtheorem{thm}{Théorème}
+\newtheorem*{thm*}{Théorème}
+
+\usepackage{xcolor}
+\newcommand{\rmq}[1]{\textcolor{red}{#1}}
+\newcommand{\ignore}[1]{}
+
+\usepackage[figurename=Fig.,tablename=Tab.]{caption}
+
+\usepackage{fancyhdr,lastpage}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[R]{\textit{State Of The Art Report}}
+  \fancyhead[L]{\textit{Mohammed Houssam ED BENDJAFER}}
+  \fancyfoot[L]{\textit{University year 2025--2026}}
+  \fancyfoot[R]{\thepage\ / \pageref{LastPage}}
+}
+\pagestyle{plain}
+
+% ── Extra packages for the cover page ──────────────────────────────────────
+\usepackage{tikz}
+\usetikzlibrary{calc, positioning, shapes.geometric}
+\usepackage[most]{tcolorbox}
+\usepackage{fontawesome5}   % optional – remove if not installed
+\usepackage{microtype}
+\usepackage{setspace}
+
+% ── Brand colours ──────────────────────────────────────────────────────────
+\definecolor{primaryBlue}{HTML}{1A3A5C}   % deep academic navy
+\definecolor{accentGold}{HTML}{C8963E}    % warm gold accent
+\definecolor{lightGray}{HTML}{F4F6F8}     % soft page background
+\definecolor{midGray}{HTML}{7A8899}       % secondary text
+
+% ── Helpers ────────────────────────────────────────────────────────────────
+\newcommand{\coverrule}{%
+  \begin{tikzpicture}
+    \draw[accentGold, line width=2.5pt] (0,0) -- (\textwidth,0);
+    \draw[primaryBlue, line width=0.6pt] (0,-3.5pt) -- (\textwidth,-3.5pt);
+  \end{tikzpicture}%
+}
+
+% ── Info box (bottom block) ────────────────────────────────────────────────
+\tcbset{
+  infobox/.style={
+    enhanced, sharp corners,
+    colback=lightGray,
+    colframe=primaryBlue,
+    boxrule=0.8pt,
+    left=10pt, right=10pt, top=8pt, bottom=8pt,
+    fontupper=\small\color{primaryBlue},
+  }
+}
+
+% ═══════════════════════════════════════════════════════════════════════════
+\begin{document}
+\begin{sloppypar}
+\pagestyle{empty}
+
+\newgeometry{top=0pt, bottom=0pt, left=0pt, right=0pt}
+
+% ╔═══════════════════ TITLE PAGE ══════════════════════════════╗
+\begin{titlepage}
+
+  % ---------- Full-page TikZ canvas ----------
+  \begin{tikzpicture}[remember picture, overlay]
+
+    % Background
+    \fill[white] (current page.south west) rectangle (current page.north east);
+
+    % Top decorative bar (full width, navy)
+    \fill[primaryBlue]
+      (current page.north west) rectangle
+      ([yshift=-2.2cm] current page.north east);
+
+    % Gold accent strip beneath the navy bar
+    \fill[accentGold]
+      ([yshift=-2.2cm] current page.north west) rectangle
+      ([yshift=-2.55cm] current page.north east);
+
+    % Bottom decorative bar
+    \fill[primaryBlue]
+      (current page.south west) rectangle
+      ([yshift=1.6cm] current page.south east);
+
+    \fill[accentGold]
+      ([yshift=1.6cm] current page.south west) rectangle
+      ([yshift=1.95cm] current page.south east);
+
+    % Subtle diagonal watermark triangle (purely decorative)
+    \fill[primaryBlue!6]
+      (current page.south east) --
+      ([xshift=-8cm] current page.south east) --
+      (current page.south east |- current page.center) -- cycle;
+
+  \end{tikzpicture}
+
+  % ---------- White content layer (with normal margins) ----------
+  \begin{center}
+
+    % ── Institution / year in the top bar ──────────────────────
+    \vspace*{0.55cm}
+    {\color{white}\small\scshape Université d'Artois \quad|\quad
+      Master Intelligence Artificielle \quad|\quad 2025--2026}
+
+    \vspace{1.5cm}
+
+    % ── Logos ──────────────────────────────────────────────────
+    \begin{tikzpicture}
+      \node (artois) {\includegraphics[height=1.8cm]{images/logo/artois.png}};
+      \node[right=1.2cm of artois] (cril)
+            {\includegraphics[height=1.65cm]{images/logo/cril.png}};
+      \node[right=1.2cm of cril] (cnrs)
+            {\includegraphics[height=1.5cm]{images/logo/cnrs.png}};
+      % small vertical separators between logos
+      \draw[midGray!50, thin]
+        ($(artois.east)+(0.6,0.6)$) -- ($(artois.east)+(0.6,-0.6)$);
+      \draw[midGray!50, thin]
+        ($(cril.east)+(0.6,0.6)$) -- ($(cril.east)+(0.6,-0.6)$);
+    \end{tikzpicture}
+
+    \vspace{1.2cm}
+    \coverrule
+    \vspace{0.8cm}
+
+    % ── Report type ────────────────────────────────────────────
+    {\color{midGray}\large\scshape Internship Report}
+
+    \vspace{0.35cm}
+
+    % ── Main title ─────────────────────────────────────────────
+    \begin{tcolorbox}[
+      enhanced, sharp corners,
+      colback=primaryBlue, colframe=accentGold,
+      boxrule=1.5pt,
+      left=16pt, right=16pt, top=10pt, bottom=10pt,
+      width=0.82\textwidth,
+    ]
+      \centering
+      \color{white}\LARGE\bfseries\setstretch{1.15}
+      Graph Machine Learning and\\Large Language Models
+    \end{tcolorbox}
+
+    \vspace{0.5cm}
+    {\color{midGray}\itshape\normalsize
+      Pseudo-TAG Graphs and Hybrid GNN+LLM Pipelines}
+
+    \vspace{1.5cm}
+
+    % ── Author block ───────────────────────────────────────────
+    {\color{primaryBlue}\Large\bfseries Mohammed Houssam ED BENDJAFER}\\[4pt]
+    {\color{midGray}\normalsize Master 2 Intelligence Artificielle}\\[12pt]
+
+    \begin{tcolorbox}[
+      enhanced, sharp corners,
+      colback=accentGold!12, colframe=accentGold,
+      boxrule=0.8pt,
+      left=12pt, right=12pt, top=6pt, bottom=6pt,
+      width=0.55\textwidth,
+    ]
+      \centering\color{primaryBlue}\small\bfseries
+      Internship carried out from 01/03/2026 to 31/07/2026
+    \end{tcolorbox}
+
+    \vspace{1.8cm}
+
+    % ── Supervision / context info boxes ───────────────────────
+    \begin{minipage}[t]{0.46\textwidth}
+      \begin{tcolorbox}[infobox,
+        title={\color{white}\bfseries\small Supervision},
+        attach boxed title to top left={yshift=-2mm,xshift=4mm},
+        boxed title style={colback=primaryBlue, sharp corners, boxrule=0pt},
+      ]
+        \textbf{Internship tutor:} M. xxx\\[3pt]
+        \textbf{Referent teacher:} M. xxx
+      \end{tcolorbox}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.46\textwidth}
+      \begin{tcolorbox}[infobox,
+        title={\color{white}\bfseries\small Institution \& Host},
+        attach boxed title to top left={yshift=-2mm,xshift=4mm},
+        boxed title style={colback=primaryBlue, sharp corners, boxrule=0pt},
+      ]
+        \textbf{Institution:} Université d'Artois\\[3pt]
+        \textbf{Host lab:} CRIL -- CNRS UMR 8188
+      \end{tcolorbox}
+    \end{minipage}
+
+  \end{center}
+
+  \setcounter{page}{0}
+\end{titlepage}
+% ╚══════════════════════════════════════════════════════════════╝
+
+\restoregeometry
+
+
+% ── Abstract ───────────────────────────────────────────────────────────────
+\begin{abstract}
+\noindent
+Write an abstract here. \\  \\
+\textit{Key words}: graph machine learning, large language models,
+node classification, pseudo-TAG\ldots
+\end{abstract}
+
+\newpage
+\tableofcontents
+
+
+% ---------------------------------------------------------------------------
+% Corps du rapport
+\newpage
+\setcounter{page}{1}
+\pagestyle{plain}
+
+\input{chapters/introduction}
+
+\newpage
+\input{chapters/objectives}
+
+\newpage
+\input{chapters/background}
+
+\newpage
+\input{chapters/sota}
+
+\newpage
+\input{chapters/conclusion}
+
+
+\newpage
+\printbibliography
+
+
+\newpage
+\label{glossaire}
+\setglossarystyle{listhypergroup}
+\glsaddallunused
+\printnoidxglossaries
+
+
+\newpage
+\appendix
+
+\section{Annexe DD\&RS}
+\label{ddrs}
+
+\subsection{Sustainable Development}
+
+\subsection{Social Responsibility}
+
+\end{sloppypar}
+\end{document}
